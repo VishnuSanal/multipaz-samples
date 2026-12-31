@@ -60,7 +60,7 @@ The primary configuration points are:
 
 ## Prerequisites
 
-- JDK 17.
+- JDK 21 for the backend (JDK 17 or newer works for the Android app).
 - Android Studio with an Android SDK, plus a physical NFC-capable Android device running API 29 or
   newer.
 - `adb` when using a physical Android device.

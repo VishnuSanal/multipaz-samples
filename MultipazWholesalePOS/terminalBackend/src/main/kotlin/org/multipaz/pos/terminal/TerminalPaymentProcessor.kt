@@ -11,13 +11,6 @@ import org.multipaz.rpc.handler.RpcAuthClientSession
 import org.multipaz.rpc.handler.RpcAuthInspector
 import org.multipaz.rpc.handler.RpcExceptionMap
 import org.multipaz.rpc.handler.RpcNotifier
-import org.multipaz.server.common.getBaseUrl
-import org.multipaz.server.enrollment.ServerIdentity
-import org.multipaz.server.enrollment.getServerIdentity
-import org.multipaz.server.payment.PaymentProcessor
-import org.multipaz.server.payment.PaymentProcessorStub
-import org.multipaz.server.payment.PaymentTransactionData
-import org.multipaz.server.payment.PaymentTransactionRequest
 import org.multipaz.verification.PresentmentRecord
 
 /**
@@ -28,9 +21,9 @@ import org.multipaz.verification.PresentmentRecord
  * matching this server's `client_requirements` (the POS app's signing-cert digest + package).
  *
  * On a valid call it forwards to the SoR's `PaymentProcessor`, signing with the terminal's
- * `PAYMENT_PROCESSOR` key ([getServerIdentity]) — the key that used to live in the app now lives
- * only here. This is the wallet's app→backend→server split: the app proves it's genuine, the backend
- * holds the money-moving key.
+ * payment-processor key ([paymentProcessorIdentity]) — the key that used to live in the app now
+ * lives only here. This is the wallet's app→backend→server split: the app proves it's genuine,
+ * the backend holds the money-moving key.
  */
 @RpcState(
     endpoint = "pos",
@@ -53,8 +46,8 @@ class TerminalPaymentProcessor: PaymentProcessor, RpcAuthInspector by RpcAuthBac
         val dispatcher = RpcAuthorizedServerClient.connect(
             exceptionMap = RpcExceptionMap.Builder().build(),
             rpcEndpointUrl = "$recordsUrl/rpc",
-            callingServerUrl = BackendEnvironment.getBaseUrl(),
-            signingKey = getServerIdentity(ServerIdentity.PAYMENT_PROCESSOR),
+            callingServerUrl = backendBaseUrl(),
+            signingKey = paymentProcessorIdentity(configuration),
         )
         return withContext(RpcAuthClientSession()) {
             block(PaymentProcessorStub("payment", dispatcher, RpcNotifier.SILENT))

@@ -3,7 +3,7 @@
 #
 # The Docker build context is this transitBackend directory, so the prebuilt JAR
 # is available at build/libs/.
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:21-jre-jammy
 
 # Keep the UID/GID stable so the host-mounted SQLite data directory can be
 # owned by the non-root runtime user.

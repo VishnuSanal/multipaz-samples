@@ -3,7 +3,7 @@
 #
 # The Docker build context is this terminalBackend directory, so the prebuilt
 # JAR is available at build/libs/.
-FROM eclipse-temurin:17-jre-jammy
+FROM eclipse-temurin:21-jre-jammy
 
 RUN groupadd --system multipaz && useradd --system --gid multipaz multipaz
 

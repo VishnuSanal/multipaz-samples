@@ -70,7 +70,8 @@ import org.multipaz.compose.permissions.rememberCameraPermissionState
 import org.multipaz.compose.qrcode.QrCodeScanner
 import org.multipaz.documenttype.ISO_18013_TRANSACTION_DATA_NAMESPACE
 import org.multipaz.documenttype.knowntypes.PaymentTransaction
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodBle
+import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
+import org.multipaz.mdoc.nfc.MdocReaderNfcEngagementType
 import org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions
 import org.multipaz.mdoc.nfc.ScanMdocReaderResult
 import org.multipaz.mdoc.nfc.scanMdocReader
@@ -175,19 +176,15 @@ fun VerificationProximityTransferScreen(
                             val scanResult = nfcTagReader.scanMdocReader(
                                 message = null,
                                 options = MdocTransportOptions(
-                                    bleUseL2CAP = false,               // Doesn't work with Apple Wallet
-                                    bleUseL2CAPInEngagement = true
+                                    bleUseL2CAP = false               // Doesn't work with Apple Wallet
                                 ),
                                 handoverOptions = MdocReaderNfcHandoverOptions(
-                                    useNfcV2 = false
+                                    engagementType = MdocReaderNfcEngagementType.NFC_CONNECTION_HANDOVER_ONLY
                                 ),
                                 selectConnectionMethod = { connectionMethods -> connectionMethods.first() },
                                 negotiatedHandoverConnectionMethods = listOf(
-                                    MdocConnectionMethodBle(
-                                        supportsPeripheralServerMode = false,
-                                        supportsCentralClientMode = true,
-                                        peripheralServerModeUuid = null,
-                                        centralClientModeUuid = UUID.randomUUID(),
+                                    MdocConnectionMethod.Ble.GattCentral(
+                                        uuid = UUID.randomUUID(),
                                     )
                                 ),
                                 onHandover = { scanResult ->

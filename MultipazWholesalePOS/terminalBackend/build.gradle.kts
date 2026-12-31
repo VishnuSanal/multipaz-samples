@@ -30,16 +30,17 @@ application {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 
     compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
         optIn.add("kotlin.time.ExperimentalTime")
     }
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 dependencies {
@@ -48,8 +49,6 @@ dependencies {
     ksp(libs.multipaz.cbor.rpc)
     implementation(libs.multipaz)
 
-    implementation(libs.multipaz.server)
-
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.io.bytestring)
@@ -57,7 +56,6 @@ dependencies {
     implementation(libs.ktor.client.java)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.call.logging)
-    implementation(libs.ktor.server.double.receive)
     implementation(libs.logback.classic)
 
     testImplementation(libs.junit)
