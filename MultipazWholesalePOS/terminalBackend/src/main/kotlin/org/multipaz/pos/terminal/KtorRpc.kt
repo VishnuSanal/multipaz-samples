@@ -1,0 +1,107 @@
+package org.multipaz.pos.terminal
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.application.call
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Routing
+import io.ktor.server.routing.post
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.io.bytestring.ByteString
+import org.multipaz.rpc.handler.HttpHandler
+import org.multipaz.rpc.handler.SimpleCipher
+import org.multipaz.rpc.transport.HttpTransport
+import org.multipaz.storage.Storage
+import org.multipaz.util.Logger
+import kotlin.time.Duration.Companion.hours
+
+/**
+ * Initializes an [AppEnvironment] from command-line arguments, runs server-specific
+ * routing set-up, and launches the Ktor server. Replacement for the legacy
+ * `org.multipaz.server.common.runServer` (minus admin-password handling and
+ * request tracing, which these backends never used).
+ *
+ * @param args command-line arguments (`-config <file>`, `-param key=value`)
+ * @param applicationConfigurationAction routine to perform server-specific set-up
+ */
+fun runTerminalServer(
+    args: Array<String>,
+    applicationConfigurationAction: Application.(env: Deferred<AppEnvironment>) -> Unit
+) {
+    val configuration = ServerConfig(args)
+    val host = configuration.serverHost ?: "0.0.0.0"
+    val serverEnvironment = AppEnvironment.create(configuration)
+    launchBackgroundJob(serverEnvironment)
+    embeddedServer(
+        factory = Netty,
+        port = configuration.serverPort,
+        host = host,
+        module = {
+            install(CallLogging)
+            applicationConfigurationAction(serverEnvironment)
+        }
+    ).start(wait = true)
+}
+
+private fun launchBackgroundJob(env: Deferred<AppEnvironment>) {
+    CoroutineScope(Dispatchers.IO).launch {
+        while (true) {
+            Logger.i(TAG, "purging expired...")
+            env.await().getInterface(Storage::class)!!.purgeExpired()
+            Logger.i(TAG, "purging complete")
+            delay(1.hours)
+        }
+    }
+}
+
+/**
+ * Serves an RPC endpoint (replacement for the legacy
+ * `org.multipaz.server.request.rpc`).
+ *
+ * @param path url path where RPC will be served
+ * @param httpHandler handler for the incoming RPC calls
+ */
+fun Routing.rpc(path: String, httpHandler: Deferred<HttpHandler>) {
+    post("$path/{endpoint}/{method}") {
+        val endpoint = call.parameters["endpoint"]!!
+        val method = call.parameters["method"]!!
+        val request = call.receive<ByteArray>()
+        val handler = httpHandler.await()
+        try {
+            val response = handler.post("$endpoint/$method", ByteString(request))
+            Logger.i(TAG, "POST $path/$endpoint/$method status 200")
+            call.respond(response.toByteArray())
+        } catch (e: CancellationException) {
+            Logger.e(TAG, "POST $path/$endpoint/$method, request cancelled", e)
+            throw e
+        } catch (e: UnsupportedOperationException) {
+            Logger.e(TAG, "POST $path/$endpoint/$method status 404", e)
+            call.respond(HttpStatusCode.NotFound, e.message ?: "")
+        } catch (e: SimpleCipher.DataTamperedException) {
+            Logger.e(TAG, "POST $path/$endpoint/$method status 405", e)
+            call.respond(HttpStatusCode.MethodNotAllowed, "State tampered")
+        } catch (e: IllegalStateException) {
+            Logger.e(TAG, "POST $path/$endpoint/$method status 405", e)
+            call.respond(HttpStatusCode.MethodNotAllowed, "IllegalStateException")
+        } catch (_: HttpTransport.TimeoutException) {
+            Logger.e(TAG, "POST $path/$endpoint/$method status 500 (TimeoutException)")
+            call.respond(HttpStatusCode.InternalServerError, "TimeoutException")
+        } catch (e: Exception) {
+            Logger.e(TAG, "POST $path/$endpoint/$method status 500", e)
+            e.printStackTrace()
+            call.respond(HttpStatusCode.InternalServerError, e.message ?: "")
+        }
+    }
+}
+
+private const val TAG = "Server"

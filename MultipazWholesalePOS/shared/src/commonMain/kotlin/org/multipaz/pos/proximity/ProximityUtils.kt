@@ -4,11 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.Simple
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfcV2
 import org.multipaz.mdoc.nfc.ScanMdocReaderResult
 import org.multipaz.mdoc.transport.MdocTransportClosedException
 import org.multipaz.mdoc.transport.MdocTransportException
 import org.multipaz.mdoc.transport.MdocTransportOptions
+import org.multipaz.mdoc.transport.NfcCceTransportMdocReader
 import org.multipaz.nfc.NfcTagLostException
 import org.multipaz.util.Logger
 import org.multipaz.util.fromBase64Url
@@ -43,8 +43,7 @@ suspend fun handleNfcHandover(
             reset()
             setMdocTransportOptions(
                 MdocTransportOptions(
-                    bleUseL2CAP = false,             // Doesn't work with Apple Wallet
-                    bleUseL2CAPInEngagement = true
+                    bleUseL2CAP = false             // Doesn't work with Apple Wallet
                 )
             )
             setConnectionEndpoint(
@@ -56,7 +55,7 @@ suspend fun handleNfcHandover(
             )
         }
 
-        val isNfcOnly = scanResult.transport.connectionMethod is MdocConnectionMethodNfcV2
+        val isNfcOnly = (scanResult.transport as? NfcCceTransportMdocReader)?.isNfcOnly == true
         if (isNfcOnly) {
             proximityReaderModel.state.first { it == ProximityReaderModel.State.COMPLETED || it == ProximityReaderModel.State.IDLE }
             if (proximityReaderModel.state.value == ProximityReaderModel.State.COMPLETED) {
@@ -103,8 +102,7 @@ suspend fun handleQrCodeScanned(
             reset()
             setMdocTransportOptions(
                 MdocTransportOptions(
-                    bleUseL2CAP = true,
-                    bleUseL2CAPInEngagement = true
+                    bleUseL2CAP = true
                 )
             )
             setConnectionEndpoint(

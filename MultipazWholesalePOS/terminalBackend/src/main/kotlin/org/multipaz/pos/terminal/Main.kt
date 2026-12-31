@@ -16,16 +16,13 @@ import org.multipaz.rpc.handler.SimpleCipher
 import org.multipaz.rpc.server.ClientCheckImpl
 import org.multipaz.rpc.server.ClientRegistrationImpl
 import org.multipaz.rpc.server.register
-import org.multipaz.server.common.ServerEnvironment
-import org.multipaz.server.common.runServer
-import org.multipaz.server.request.rpc
 
 /**
  * Merchant terminal backend for MultipazWholesalePOS.
  *
- * Run with: `./gradlew :organizations:wholesale_terminal:backend:run`.
+ * Run with: `./gradlew :terminalBackend:run`.
  *
- * The RPC endpoint requires **device attestation**: `ServerEnvironment` registers
+ * The RPC endpoint requires **device attestation**: `AppEnvironment` registers
  * `RpcAuthInspectorAssertion.Default`, and [TerminalPaymentProcessor] mixes it in via
  * `RpcAuthBackendDelegate`. `ClientRegistrationImpl` performs the one-time attestation check against
  * `client_requirements`; `ClientCheckImpl` handles the freshness ping.
@@ -34,17 +31,14 @@ class Main {
     companion object {
         @JvmStatic
         fun main(args: Array<String>) {
-            runServer(
-                args = args,
-                needAdminPassword = true,
-            ) { serverEnvironment ->
+            runTerminalServer(args) { serverEnvironment ->
                 configureRouting(serverEnvironment)
             }
         }
     }
 }
 
-fun Application.configureRouting(serverEnvironment: Deferred<ServerEnvironment>) {
+fun Application.configureRouting(serverEnvironment: Deferred<AppEnvironment>) {
     val httpHandler = CoroutineScope(Dispatchers.Default).async {
         val env = serverEnvironment.await()
         val dispatcherBuilder = RpcDispatcherLocal.Builder()
